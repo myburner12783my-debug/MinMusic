@@ -1,0 +1,42 @@
+name: MinMusic
+options:
+  bundleIdPrefix: org.minmusic
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    ARCHS: arm64
+targets:
+  MinMusic:
+    type: application
+    platform: iOS
+    sources: [MinMusic, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.minmusic.MinMusic
+    info:
+      path: MinMusic/Info.plist
+      properties:
+        CFBundleDisplayName: Min Music
+        UIBackgroundModes: [audio]
+        NSSupportsLiveActivities: true
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UILaunchScreen: {}
+    dependencies:
+      - target: WaveWidget
+  WaveWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "16.1"
+    sources: [WaveWidget, Shared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.minmusic.MinMusic.WaveWidget
+    info:
+      path: WaveWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Min Music Wave
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
