@@ -1,8 +1,10 @@
-name: Build Min Music
+
+name: Build MinMusic IPA
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   pull_request:
   workflow_dispatch:
 
@@ -15,26 +17,54 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - name: Check out source
+      - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - name: Select Xcode 26.3
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: '26.3'
 
-      - name: Show selected Xcode
-        run: xcodebuild -version
+      - name: Verify Xcode
+        run: |
+          xcodebuild -version
+          xcodegen --version || true
+
+      - name: Inspect project structure
+        run: |
+          echo "Workspace: $GITHUB_WORKSPACE"
+          pwd
+          ls -la
+          find . -maxdepth 3 -type f
+
+          test -f project.yml
+          test -d MinMusic
+          test -d Shared
+          test -d WaveWidget
+
+          echo "All required source directories found."
 
       - name: Install XcodeGen
-        run: brew install xcodegen
+        run: |
+          brew install xcodegen
 
       - name: Generate Xcode project
-        run: xcodegen generate --spec project.yml
-
-      - name: Build MinMusic and WaveWidget without signing
+        working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
+          xcodegen generate --spec "$GITHUB_WORKSPACE/project.yml"
+
+      - name: Verify generated project
+        run: |
+          test -d MinMusic.xcodeproj
+          xcodebuild -list -project MinMusic.xcodeproj
+
+      - name: Build MinMusic
+        run: |
+          set -euo pipefail
+
           xcodebuild \
             -project MinMusic.xcodeproj \
             -scheme MinMusic \
@@ -44,20 +74,32 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY='' \
+            CODE_SIGN_IDENTITY="" \
             build
+
+      - name: Verify app and widget
+        run: |
+          APP_PATH="build/Build/Products/Release-iphoneos/MinMusic.app"
+
+          test -d "$APP_PATH"
+          test -d "$APP_PATH/PlugIns/WaveWidget.appex"
+
+          echo "App and widget successfully built."
 
       - name: Package unsigned IPA
         run: |
           set -euo pipefail
-          APP_PATH='build/Build/Products/Release-iphoneos/MinMusic.app'
-          test -d "$APP_PATH"
-          test -d "$APP_PATH/PlugIns/WaveWidget.appex"
+
+          APP_PATH="build/Build/Products/Release-iphoneos/MinMusic.app"
+
           mkdir -p Payload
           ditto "$APP_PATH" Payload/MinMusic.app
           ditto -c -k --sequesterRsrc --keepParent Payload MinMusic.ipa
 
-      - name: Upload unsigned IPA
+          test -f MinMusic.ipa
+          ls -lh MinMusic.ipa
+
+      - name: Upload IPA
         uses: actions/upload-artifact@v4
         with:
           name: MinMusic-unsigned-IPA
