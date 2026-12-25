@@ -13,58 +13,48 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 45
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Select Xcode 26.3
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: '26.3'
 
       - name: Verify Xcode
         run: |
           xcodebuild -version
-          xcodegen --version || true
 
-      - name: Inspect project structure
+      - name: Extract MinMusic source
         run: |
-          echo "Workspace: $GITHUB_WORKSPACE"
-          pwd
-          ls -la
-          find . -maxdepth 3 -type f
+          set -euo pipefail
+          test -f minmusic.zip
+          unzip -o minmusic.zip -d "$GITHUB_WORKSPACE"
 
+      - name: Verify project structure
+        run: |
+          set -euo pipefail
           test -f project.yml
           test -d MinMusic
           test -d Shared
           test -d WaveWidget
-
-          echo "All required source directories found."
+          find MinMusic Shared WaveWidget -type f
 
       - name: Install XcodeGen
         run: |
           brew install xcodegen
 
       - name: Generate Xcode project
-        working-directory: ${{ github.workspace }}
         run: |
           set -euo pipefail
           xcodegen generate --spec "$GITHUB_WORKSPACE/project.yml"
 
       - name: Verify generated project
         run: |
-          test -d MinMusic.xcodeproj
           xcodebuild -list -project MinMusic.xcodeproj
 
       - name: Build MinMusic
         run: |
           set -euo pipefail
-
           xcodebuild \
             -project MinMusic.xcodeproj \
             -scheme MinMusic \
@@ -80,23 +70,16 @@ jobs:
       - name: Verify app and widget
         run: |
           APP_PATH="build/Build/Products/Release-iphoneos/MinMusic.app"
-
           test -d "$APP_PATH"
           test -d "$APP_PATH/PlugIns/WaveWidget.appex"
-
-          echo "App and widget successfully built."
 
       - name: Package unsigned IPA
         run: |
           set -euo pipefail
-
           APP_PATH="build/Build/Products/Release-iphoneos/MinMusic.app"
-
           mkdir -p Payload
           ditto "$APP_PATH" Payload/MinMusic.app
           ditto -c -k --sequesterRsrc --keepParent Payload MinMusic.ipa
-
-          test -f MinMusic.ipa
           ls -lh MinMusic.ipa
 
       - name: Upload IPA
